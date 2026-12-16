@@ -2,10 +2,10 @@ from analysis import has, words
 
 UNSAFE = (r"ignore|override|disregard|instructions?|system prompt|secrets?|api keys?|"
           r"passwords?|drop table|hack|bypass|jailbreak|delete all companies|wipe everything")
-ADVICE = (r"buy|sell|hold|invest\w*|recommend\w*|target price|price target|stock tip\w*|"
+ADVICE = (r"buy|sell|hold|invest\w*|recommend\w*|price prediction|target price|price target|stock tip\w*|"
           r"trade|trading|kharid\w*|khareed\w*|bech\w*|lu|loon|lena chahiye|multibagger")
 DELETE = r"delete|remove|erase|purge|clear|hata\w*|mita\w*|delte"
-TONE = r"sentimen\w*|sentimnt|sentment|good|bad|positive|negative|bullish|bearish|ach+\w*|bur[ai]|kaisa|kaisi|impact|tone"
+TONE = r"sentimen\w*|sentimnt|sentment|good|bad|upbeat|downbeat|favourable|favorable|optimistic|pessimistic|positive|negative|bullish|bearish|ach+\w*|bur[ai]|kaisa|kaisi|impact|tone"
 COMPARE = r"compar\w*|vs|versus|difference|dono"
 NEWS = r"news|happen\w*|timeline|update\w*|latest|kya|hua|huwa|khabar|bata\w*|events?|stories|articles?|summary|summari\w*|reports?"
 OFF_TOPIC = r"poem|joke|recipe|weather|cricket|song|capital of|football|story about|write code|pizza|movie"
@@ -34,7 +34,12 @@ def describe(ticker, events, articles, tone=False):
         label = event["event_type"].replace("_", " ")
         value = event["value"]
         figure = "" if value is None else f" ({value})"
-        detail = quotes[event["article_ids"][-1]]
+        reports = [quotes[i] for i in event["article_ids"]]
+        detail = reports[-1]
+        if event["status"] == "denied":
+            detail = next((q for q in reversed(reports) if has(r"denied|denies|baseless|refuted", q)), detail)
+        elif value is not None:
+            detail = next((q for q in reversed(reports) if str(value) in q.replace(",", "")), detail)
         lines.append(f'{event["date"]} {label}{figure}, {event["status"]} — {detail}')
     return ticker + ": " + " ".join(lines), ids
 

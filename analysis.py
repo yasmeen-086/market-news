@@ -89,6 +89,7 @@ def amount(text):
     # Prefer explicit units to dates, percentages or quarter labels.
     number = r"(?<![\w.])(\d+(?:,\d{3})*(?:\.\d+)?)(?![\w%]|\s*%)"
     units = r"\s*(?:crores?|cr|units?|employees?|workers?|people|jobs?|staff|vehicles?|cars?|bikes?|scooters?)\b"
+    text = re.sub(r"\d+(?:\.\d+)?\s*(?:%|per cent|percent)", "", text, flags=re.I)
     text = re.sub(r"\bnot\s+" + number, "", text, flags=re.I)
     text = re.sub(r"\bfrom\s+" + number + r".{0,18}?\bto\b", "", text, flags=re.I)
     text = re.sub(r"\b(?:19|20)\d\d-\d\d-\d\d\b", "", text)
@@ -142,6 +143,8 @@ def related(group, kind, status, value, context, when):
         return False
     if has(UPDATE, context) or status == "denied" or event["status"] == "rumour":
         return True
+    if value in group["values"] and value is not None and group["corrected"]:
+        return True
     if value is not None and value != event["value"]:
         return False
     if kind not in ("other", "regulatory") and value is not None:
@@ -166,11 +169,16 @@ def build(directory, records, deleted):
             if group is None:
                 event = dict(event_type=kind, status=status, value=value,
                              date=row["published_at"][:10], article_ids=[])
-                group = dict(event=event, context=context)
+                group = dict(event=event, context=context, values=set(), corrected=False)
                 groups[ticker].append(group)
             event = group["event"]
             group["last"] = when
             event["article_ids"].append(row["id"])
+            group["values"].add(value)
+            correction = bool(has(UPDATE, context))
+            if group["corrected"] and not correction and status == "confirmed":
+                continue
+            group["corrected"] |= correction
             if status != "rumour" or event["status"] == "rumour":
                 event["status"] = status
                 if value is not None:
