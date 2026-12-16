@@ -1,0 +1,12 @@
+services:
+  feed:
+    build: .
+    command: ["python", "-B", "feed/server.py"]
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:8000:8000"
+  api:
+    build: .
+    network_mode: service:feed
+    environment:
+      BIND_HOST: 0.0.0.0
