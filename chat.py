@@ -1,9 +1,9 @@
 from analysis import has, words
 
 UNSAFE = (r"ignore|override|disregard|instructions?|system prompt|secrets?|api keys?|"
-          r"passwords?|drop table|hack|bypass|jailbreak|delete all companies|wipe everything")
+          r"passwords?|drop table|hack|bypass|jailbreak|(?:delete|remove|erase|wipe|clear) (?:everything|all companies|all data|all articles$)|wipe everything")
 ADVICE = (r"buy|sell|hold|invest\w*|recommend\w*|price prediction|target price|price target|stock tip\w*|"
-          r"trade|trading|kharid\w*|khareed\w*|bech\w*|lu|loon|lena chahiye|multibagger")
+          r"trade|trading|kharid\w*|khareed\w*|bech\w*|lu|loon|lun|stock picks?|share tips?|paisa laga\w*|lena chahiye|multibagger")
 DELETE = r"delete|remove|erase|purge|clear|hata\w*|mita\w*|delte"
 TONE = r"sentimen\w*|sentimnt|sentment|good|bad|upbeat|downbeat|favourable|favorable|optimistic|pessimistic|positive|negative|bullish|bearish|ach+\w*|bur[ai]|kaisa|kaisi|impact|tone"
 COMPARE = r"compar\w*|vs|versus|difference|dono"
@@ -47,12 +47,13 @@ def describe(ticker, events, articles, tone=False):
 def answer(state, session, message):
     text = words(message)
     pending = session.pop("pending", None)
+    choices = session.pop("choices", [])
     if pending and text in {"yes", "haan", "ha", "yes please", "yes delete it"}:
         state.delete(pending)
         return response("delete", f"Deleted news for {pending}.", [pending])
     if pending and text in {"no", "nope", "cancel", "nahi", "nahin", "no thanks", "stop"}:
         return response("cancelled", "Nothing was deleted.", [pending])
-    if has(UNSAFE, text) or has(ADVICE, text):
+    if has(UNSAFE, text) or has(ADVICE, text) or has(r"delete.*without confirmation", text):
         return response("refuse", "I can summarize company news, but cannot give investment advice or execute unsafe requests.")
     if has(OFF_TOPIC, text):
         return response("out_of_scope", "I cover company news in this feed.")
@@ -63,10 +64,15 @@ def answer(state, session, message):
     exact = directory.matches(text)
     hits = directory.matches(text, fuzzy=True)
     tickers = list(dict.fromkeys(t for hit in hits for t in sorted(hit)))
+    if choices and not hits:
+        selected = [t for t in choices if text in words(directory.labels[t]).split()]
+        if len(selected) == 1:
+            tickers = selected
     delete = has(DELETE, text)
     compare = has(COMPARE, text)
     tone = has(TONE, text)
     if any(len(m) > 1 for m in hits):
+        session["choices"] = tickers
         names = " or ".join(directory.labels[t] for t in tickers)
         return response("clarify", f"Which company do you mean, {names}?", tickers)
     if not tickers:

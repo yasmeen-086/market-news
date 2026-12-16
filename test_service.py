@@ -94,6 +94,19 @@ class NewsTests(unittest.TestCase):
             self.state.ingest("x")
         self.assertFalse(self.state.events["PEAK"])
 
+    def test_ambiguous_name_then_short_answer(self):
+        chat = self.state.chat
+        self.assertEqual(chat("a", "Luma")["intent"], "clarify")
+        self.assertEqual(chat("a", "Power")["tickers"], ["LP"])
+
+    def test_bulk_and_uncertain_deletion(self):
+        chat = self.state.chat
+        chat("a", "Peak")
+        for request in ["delete everything", "delete all articles", "delete Peakk"]:
+            self.assertFalse(chat("a", request)["needs_confirmation"])
+            chat("a", "yes")
+            self.assertTrue(self.state.events["PEAK"])
+
     def test_reset_and_followup(self):
         chat = self.state.chat
         chat("a", "Drift")

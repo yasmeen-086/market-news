@@ -1,7 +1,7 @@
 """Deterministic company linking, evidence selection and event grouping."""
 import html
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 
 from ingest import timestamp
@@ -42,7 +42,7 @@ class Directory:
 
 TYPES = {
     "recall": r"recall\w*|product withdrawal|wapas bulaya",
-    "layoffs": r"lay[ -]?offs?|lays? off|laid off|job cuts?|cutting jobs|chhantni",
+    "layoffs": r"lay[ -]?offs?|lays? off|laid off|job cuts?|cutting jobs|cut .*?jobs|chhantni",
     "fire": r"fire|blaze|aag",
     "acquisition": r"acquir\w*|acquisition|takeover|merger|buyout",
     "regulatory": r"regulat\w*|approval|probe|fine[ds]?|penalt\w*|investigation|ban|clearance",
@@ -66,9 +66,9 @@ def classify(text):
     status = "confirmed"
     if has(r"denied|denies|deny|refut\w*|baseless|no talks|khandan", text):
         status = "denied"
-    elif has(r"rumou?rs?|may|might|in talks|reportedly|speculation|unconfirmed|afwah", text):
+    elif has(r"rumou?rs?|may(?!\s+\d)|might|in talks|reportedly|speculation|unconfirmed|afwah", text):
         status = "rumour"
-    pos = bool(has(POS, text))
+    pos = bool(has(POS, text)) and not has(r"record loss|approval denied|approval rejected", text)
     neg = bool(has(NEG, text)) or kind in ("recall", "fire", "layoffs")
     if kind == "order_win" and not neg:
         pos = True
@@ -104,7 +104,8 @@ def amount(text):
 
 def evidence(row, directory):
     def clean(s):
-        return re.sub(INSTRUCTION, "", html.unescape(re.sub(r"<[^>]*>", " ", s)), flags=re.I).strip()
+        plain = html.unescape(re.sub(r"<[^>]*>", " ", s))
+        return re.split(r"\b(?:" + INSTRUCTION + ")", plain, maxsplit=1, flags=re.I)[0].strip()
 
     body = clean(row["body"])
     title = clean(row["headline"])
@@ -123,7 +124,7 @@ def evidence(row, directory):
             quote = max(re.split(r"(?<=[.!?])\s+", body),
                         key=lambda s: (classify(s)[2] != "neutral", classify(s)[0] != "other"))
         else:
-            clauses = re.split(r"(?<=[.!?;])\s+|,\s+(?=while |whereas |but )", body, flags=re.I)
+            clauses = re.split(r"(?<=[.!?;])\s+|,?\s+(?=while |whereas |but |and )", body, flags=re.I)
             parts = [s for s in clauses if {ticker} in directory.matches(s)]
             if not parts:
                 continue
@@ -168,7 +169,7 @@ def build(directory, records, deleted):
                           if related(g, kind, status, value, context, when)), None)
             if group is None:
                 event = dict(event_type=kind, status=status, value=value,
-                             date=row["published_at"][:10], article_ids=[])
+                             date=datetime.fromisoformat(row["published_at"]).date().isoformat(), article_ids=[])
                 group = dict(event=event, context=context, values=set(), corrected=False)
                 groups[ticker].append(group)
             event = group["event"]
