@@ -1,65 +1,111 @@
-# Market News Assistant
+# Market Wire · Market News Assistant
 
-A local, rules-based Python API for a fictional news feed. It groups reports into events, keeps the underlying quotes and article IDs, and handles follow-up questions by session.
+[Open the live demo](https://market-news-assistant.onrender.com/) · [API contract](API_CONTRACT.md) · [Evaluation results](RESULTS.md) · [Engineering notes](NOTES.md)
 
-## Quick start
+Market Wire turns a fictional company news feed into a searchable timeline and answers questions with source quotes. The Python backend runs without third-party packages, model keys or a database.
 
-Use Python 3.11 or newer from the repository root. No dependencies or keys are required. To run the supplied feed handler and API together, execute the public checker and shut both down, use
+<img align="right" width="220" src="web/scooter.svg" alt="Original illustration of a green scooter on a mountain road">
+
+**Try the corrected recall.** Two publishers reported that Kovrin Motors recalled 12,000 scooters. A later correction raised the figure to **21,000**. Open [the timeline](https://market-news-assistant.onrender.com/companies/KOVM/timeline) to see one recall with all three source IDs. In the demo, choose **Read the story** to see the correction alongside the original reports.
+
+In **Ask the desk**, try “What happened to Kovrin?” followed by “Is it good or bad?” The second question uses the company from the first. Try “Zentara” to see how the assistant handles an ambiguous name.
+
+<br clear="right">
+
+## Choose how to run it
+
+| Goal | Command from the repository root | What to expect |
+|---|---|---|
+| Run the supplied assessment checker | `python3 smoke.py` | Starts the feed and full API, runs the checker and stops both servers |
+| Keep the full API and feed running | `docker compose up --build` | API on port 8000 and feed on port 9000 |
+| Explore the browser interface locally | `python3 demo.py` | Open [localhost:10000](http://localhost:10000) to browse the bundled snapshot |
+
+For the Python commands, use **Python 3.11 or newer**. To get the project, run
 
 ```sh
-python3 smoke.py
+git clone https://github.com/yasmeen-086/market-news.git
+cd market-news
 ```
 
-Keep ports 8000 and 9000 free for this command. The feed deliberately returns errors and pauses. A successful run takes several seconds and includes retry logs.
+The checker needs ports 8000 and 9000 free. The supplied feed deliberately returns errors, delays a response and sends broken JSON. Retry messages are expected. On the supplied dataset, ingestion stores 22 distinct valid IDs including one withdrawal and rejects `n011`, `n017` and `n023`.
 
-To keep **just the API** running alongside an existing assessment feed, use
+## Full assessment API
+
+Without Docker, run `python3 feed/server.py` in one terminal and `python3 server.py` in another. If the assessment feed is already running, start only `server.py`. The supplied feed listens on all interfaces when run directly. Use a trusted local network.
+
+In a separate terminal, ingest the feed before asking questions. Reuse the session ID for follow-ups.
 
 ```sh
-python3 server.py
+curl -sS http://localhost:8000/ingest \
+  -H 'Content-Type: application/json' \
+  -d '{"feed_url":"http://localhost:9000"}'
+
+curl -sS http://localhost:8000/companies/KOVM/timeline
+
+curl -sS http://localhost:8000/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"session_id":"demo","message":"What happened to Kovrin?"}'
+
+curl -sS http://localhost:8000/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"session_id":"demo","message":"Is it good or bad?"}'
 ```
 
-To run **both services continuously**, use `docker compose up --build`. The containers share a network namespace so the API can reach the feed at localhost. Alternatively run `python3 feed/server.py` and `python3 server.py` in separate terminals. The supplied feed binds all interfaces when run directly. Use a trusted local network.
+The first timeline event should look like this.
 
-Once both are running, ingest before asking questions. The public checker also does this, but starts with a reset.
-
-```sh
-curl -s http://localhost:8000/ingest -H 'Content-Type: application/json' -d '{"feed_url":"http://localhost:9000"}'
-curl -s http://localhost:8000/companies/KOVM/timeline
-curl -s http://localhost:8000/chat -H 'Content-Type: application/json' -d '{"session_id":"demo","message":"What happened to Kovrin?"}'
-curl -s http://localhost:8000/chat -H 'Content-Type: application/json' -d '{"session_id":"demo","message":"Is it good or bad?"}'
+```json
+{
+  "event_type": "recall",
+  "status": "confirmed",
+  "value": 21000,
+  "date": "2026-11-03",
+  "article_ids": ["n003", "n005", "n008"]
+}
 ```
 
-The sample recall should appear once with value 21000 and three article IDs. The follow-up should include both the negative recall and positive order news. See [API contract](API_CONTRACT.md) for the five endpoints.
+| Endpoint | Local assessment API | Public demo |
+|---|---|---|
+| `POST /reset` | Clears data and sessions | Disabled |
+| `POST /ingest` | Collects and reconciles all feed pages | Disabled |
+| `GET /companies/{ticker}/timeline` | Returns events and source IDs | [Try KOVM](https://market-news-assistant.onrender.com/companies/KOVM/timeline) |
+| `GET /companies/{ticker}/sentiment` | Returns company-specific labels and quotes | [Try NIMG](https://market-news-assistant.onrender.com/companies/NIMG/sentiment) |
+| `POST /chat` | Answers questions and supports confirmed deletion | Questions and comparisons only |
 
-## How a request works
+**Keep the full assessment API local.** It has no authentication. A confirmed deletion changes the shared company view for all sessions. The [API contract](API_CONTRACT.md) describes the request and response formats.
 
-1. [ingest.py](ingest.py) reads the company directory and all pages using the demo header. It retries transient errors, timeouts, malformed JSON and rate limits. It stages the highest valid version of each ID, including withdrawals. A missing ID is represented by null in the rejected list. Only local HTTP hosts and an optional operator-configured `FEED_HOST` are accepted. Redirects are disabled.
-2. [analysis.py](analysis.py) finds the longest matching company name or alias, separates company-specific clauses, then extracts a quote, tone, type, status and number. The timeline uses the first report date. A correction can change the value, and a denial can supersede a rumour. The original published reports stay available for attribution.
-3. [server.py](server.py) keeps a single in-memory snapshot. A writer lock serializes ingestion and reset. Existing reads can continue during the fetch. A second lock protects rebuilding, swapping the snapshot and modifying sessions. Restarting clears all state.
-4. [chat.py](chat.py) routes messages and builds replies from published evidence. A confirmation belongs to one session and expires on the next message or successful refresh. Deletion hides that company's current article versions from both views, including after replay. A newer version may appear again. Shared source records remain for other companies. Reset discards everything.
+## Browser demo
 
-## Verification
+The [hosted preview](https://market-news-assistant.onrender.com/) loads six fictional companies from the bundled feed at startup. The free Render instance may take a moment to wake after inactivity.
 
-| Command | Purpose |
-|---|---|
-| `python3 -m unittest -v` | Versioning, failed updates, replay, attribution and conversation state |
-| `python3 evaluate.py > RESULTS.md` | Regenerate the [case-by-case report](RESULTS.md) |
-| `python3 benchmark.py` | Time local chat requests on an ephemeral port |
-| `python3 samples/check.py` | Exercise two already running services, resetting their data |
+- **Briefing** lets you search headlines and evidence, filter by company or sentiment, and inspect the source quotes for each event.
+- **Companies** and **Compare** show individual timelines and side-by-side coverage.
+- **Saved** keeps bookmarks in the current browser. Refreshing the page starts a new conversation.
+- **Ask the desk** supports follow-ups, common typos and selected Hinglish phrases. It declines investment advice.
+- **API** runs sample requests and displays the returned JSON.
 
-The public checker completed locally with 22 distinct valid IDs including one withdrawal. It rejected n011, n017 and n023. All 12 regression tests passed. The local development cases scored 34/34 for chat routing and 14/15 for article fields. These are development checks, not a hidden-test score. See [engineering notes](NOTES.md) for limitations and measurements.
+The briefing sorts events by **latest report date** and counts the sentiment of the latest report for each company event. The timeline API preserves the **first report date**. Chat considers all available article labels when summarizing sentiment.
 
-This is an unauthenticated local assessment service. Do not expose it publicly. The Docker configuration is provided for convenience. The Python path was tested locally.
+[demo.py](demo.py) serves the [browser files](web/), [feed snapshot](https://market-news-assistant.onrender.com/briefing), [API examples](https://market-news-assistant.onrender.com/api) and [health check](https://market-news-assistant.onrender.com/health). There is no frontend build step. [render.yaml](render.yaml) specifies one free Python web service with manual deployments. The demo keeps up to 500 temporary sessions. Session IDs do not authenticate users, so avoid entering personal information.
 
-## Optional hosted preview
+## How the backend works
 
-The assessment entry point remains `python3 server.py`. For a public read-only preview, `render.yaml` defines one free Python web service running `python demo.py`. It rebuilds news from the supplied fictional feed snapshot at startup. No cloud database, paid API or secrets are needed. Sessions are temporary, capped at 500, and do not authenticate users. Use a unique session ID and avoid personal information.
+1. **Collect reports.** [ingest.py](ingest.py) follows cursors, retries transient failures and respects numeric Retry-After values within a bounded budget. It keeps the highest valid version of each article ID, including withdrawals, so replaying older pages cannot restore withdrawn stories.
+2. **Build company views.** [analysis.py](analysis.py) links names and aliases to tickers, extracts supporting text and groups related reports. A correction can replace a figure while preserving its sources. A denial can update a rumour.
+3. **Serve a consistent snapshot.** [server.py](server.py) stages each refresh before replacing the current data. A failed fetch leaves the last successful snapshot available. Restarting the local API clears its in-memory state.
+4. **Answer questions.** [chat.py](chat.py) uses deterministic rules to route messages and maintain context per session. A pending deletion must be confirmed on the next turn. It hides the company's current article versions while preserving shared evidence for other companies. A later version can reappear.
 
-Visit `/` for the optional Market Wire browser interface, `/api` for sample requests, `/health` for readiness, `/companies/KOVM/timeline` for the corrected recall, or `/companies/NIMG/sentiment` for article evidence. POST `/chat` accepts the same JSON as the local API. Public ingestion, reset and deletion are disabled. Run `python3 check_demo.py` to verify these restrictions on a temporary local port. A free instance can take time to wake after inactivity.
+## Tests and limitations
 
+| Check | Command | Recorded result |
+|---|---|---|
+| Regression tests | `python3 -m unittest -v` | 12/12 passed |
+| Chat routing | `python3 evaluate.py` | 34/34 for intent, tickers and confirmation |
+| Article analysis | `python3 evaluate.py` | 14/15 for attribution, type, status, value and tone |
+| Public demo safeguards | `python3 check_demo.py` | Verifies the page, chat, evidence and blocked mutations locally |
+| Local latency | `python3 benchmark.py` | 400 timed loopback requests after 20 warm-ups |
 
-### Browser interface
+Run `python3 samples/check.py` against an already running feed and API only if you are ready to **reset the local data**. To regenerate the [case-by-case report](RESULTS.md), run `python3 evaluate.py > RESULTS.md`.
 
-The optional demo uses static HTML, CSS, JavaScript and an original SVG illustration in `web/`. No frontend build, external fonts or model account are required. Start `python3 demo.py` and open http://localhost:10000 on the same machine. The demo binds all interfaces for Render. For local-only access use `python3 -c 'from demo import make_demo; make_demo(port=10000).serve_forever()'`.
+The scores come from development cases. The missed article describes two contracts worth 7 and 9 crore. The extractor returns the first amount, while the case expects 16. Summing every number would also risk adding an old figure to its correction. Other limitations include false merges between similar events and incomplete language coverage.
 
-The browser reads `/briefing` for published events, source metadata and per-company quotes. It sorts by the latest report date and counts the tone of the last report for each company event. This differs from the chat summary, which considers all article labels. Use the bookmark buttons to save stories in the current browser. Refreshing the page starts a new chat. The API explorer sends example requests to the public endpoints. Run the original local entry point for full assessment behavior.
+See [NOTES.md](NOTES.md) for design trade-offs, AI assistance, measured latency, cost and scaling to 100,000 articles.
