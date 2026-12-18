@@ -14,7 +14,7 @@ An early AI-generated rule treated any mention of revenue as financial results. 
 
 ## Where it fails
 
-- The two-contract test expects 16 crore in total. The extractor reports the first figure, 7 crore. Summing every amount would also add old and corrected values together. A better extractor would associate each amount with its contract before aggregating.
+- The extractor sums explicitly counted lists such as two contracts worth 7 crore and 9 crore when each price is in crore and the count matches. It falls back to single-figure extraction for unsupported phrases. Mixed currencies, implicit counts and prices spread across sentences still require more context.
 - A single article yields at most one event per company. The language rules miss indirect references, unusual phrasing, sarcasm and many non-English expressions. Ambiguous aliases can lose evidence. English and Romanized Hindi coverage is limited.
 - Filtering instruction-like fragments can drop legitimate quotes. The important boundary is that article strings never enter the chat command handler. Replies contain untrusted text and clients should render them as plain text.
 - Retry attempts are bounded. Numeric Retry-After values up to 60 seconds are supported. HTTP-date delays and permanent outages need additional handling. There is no background refresh or persistent queue.

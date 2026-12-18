@@ -4,7 +4,7 @@ In VS Code, open **Terminal → New Terminal** at the repository root. Run the c
 
 ```console
 $ python3 evaluate.py
-Article analysis   14/15 passed
+Article analysis   15/15 passed
 Chat routing       34/34 passed
 ```
 
@@ -22,12 +22,9 @@ Actual     LP / acquisition / rumour / value=none / neutral
 [PASS] A05  Luma Power denied the wind farm acquisition.
 Actual     LP / acquisition / denied / value=none / neutral
 
-[MISS] A15  Drift Auto won two contracts worth 7 crore and 9 crore.
-Expected   DRFT / order_win / confirmed / value=16 / positive
-Actual     DRFT / order_win / confirmed / value=7 / positive
+[PASS] A15  Drift Auto won two contracts worth 7 crore and 9 crore.
+Actual     DRFT / order_win / confirmed / value=16 / positive
 ```
-
-See [engineering notes](NOTES.md#where-it-fails) for limitations.
 
 <details>
 <summary>Show all 15 cases</summary>
@@ -76,9 +73,8 @@ Actual     No company attributed
 [PASS] A14  Luma announced layoffs.
 Actual     No company attributed
 
-[MISS] A15  Drift Auto won two contracts worth 7 crore and 9 crore.
-Expected   DRFT / order_win / confirmed / value=16 / positive
-Actual     DRFT / order_win / confirmed / value=7 / positive
+[PASS] A15  Drift Auto won two contracts worth 7 crore and 9 crore.
+Actual     DRFT / order_win / confirmed / value=16 / positive
 ```
 
 </details>

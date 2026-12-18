@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from analysis import build
+from analysis import amount, build
 from evaluate import COMPANIES, fixture, record
 from ingest import FeedError, collect, valid
 from server import State
@@ -52,6 +52,39 @@ class FeedTests(unittest.TestCase):
 class NewsTests(unittest.TestCase):
     def setUp(self):
         self.state = fixture()
+
+    def test_contract_totals(self):
+        event = self.state.events["DRFT"][-1]
+        self.assertEqual((event["event_type"], event["value"]), ("order_win", 16))
+        self.assertEqual(amount("Two orders worth 1.1 crore and 2.2 crore."), 3.3)
+        self.assertEqual(amount("3 contracts worth 1,200 cr, 80 crore and 20 crore."), 1300)
+
+    def test_unrelated_figures_are_not_added(self):
+        for text, expected in [
+            ("Order value revised from 7 crore to 9 crore.", 9),
+            ("Profit 7 crore and sales 9 crore.", 7),
+            ("Two orders worth 7 crore and 9 units.", 7),
+            ("Three orders worth 7 crore and 9 crore were mentioned.", 7),
+            ("Two contracts worth 7 crore and 9 crore in revenue.", 7),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(amount(text), expected)
+
+    def test_refresh_discards_obsolete_choices(self):
+        self.assertEqual(self.state.chat("a", "Luma")["intent"], "clarify")
+        self.state.chat("b", "Drift news")
+        remaining = [c for c in COMPANIES if c["ticker"] == "DRFT"]
+        with patch("server.collect", return_value=(remaining, {}, [])):
+            self.state.ingest("local")
+        self.assertEqual(self.state.chat("a", "Power")["intent"], "out_of_scope")
+        self.assertEqual(self.state.chat("b", "Good or bad?")["tickers"], ["DRFT"])
+
+    def test_failed_refresh_preserves_clarification(self):
+        self.state.chat("a", "Luma")
+        with patch("server.collect", side_effect=FeedError("unavailable")):
+            with self.assertRaises(FeedError):
+                self.state.ingest("local")
+        self.assertEqual(self.state.chat("a", "Power")["tickers"], ["LP"])
 
     def test_replayed_original_after_correction(self):
         rows = self.state.records

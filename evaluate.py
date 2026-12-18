@@ -147,7 +147,7 @@ def report(markdown=False):
     ]
     for title, prefix, rows in sections:
         lines.extend([f"## {title}", ""])
-        examples = {3, 4, 5} if prefix == "A" else {1, 2, 3, 17, 18, 19}
+        examples = {3, 4, 5, 15} if prefix == "A" else {1, 2, 3, 17, 18, 19}
         snippets = [snippet(prefix, i, row) for i, row in enumerate(rows, 1)
                     if i in examples or row[1] != row[2]]
         lines.extend(["```text", "\n\n".join(snippets), "```", ""])

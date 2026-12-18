@@ -98,14 +98,14 @@ The briefing sorts events by **latest report date** and counts the sentiment of 
 
 | Check | Command | Recorded result |
 |---|---|---|
-| Regression tests | `python3 -m unittest -v` | 12/12 passed |
+| Regression tests | `python3 -m unittest -v` | 16/16 passed |
 | Chat routing | `python3 evaluate.py` | 34/34 for intent, tickers and confirmation |
-| Article analysis | `python3 evaluate.py` | 14/15 for attribution, type, status, value and tone |
+| Article analysis | `python3 evaluate.py` | 15/15 for attribution, type, status, value and tone |
 | Public demo safeguards | `python3 check_demo.py` | Verifies the page, chat, evidence and blocked mutations locally |
 | Local latency | `python3 benchmark.py` | 400 timed loopback requests after 20 warm-ups |
 
 Run `python3 samples/check.py` against an already running feed and API only if you are ready to **reset the local data**. To regenerate the [case-by-case report](RESULTS.md), run `python3 evaluate.py --markdown > RESULTS.md`.
 
-The scores come from development cases. The missed article describes two contracts worth 7 and 9 crore. The extractor returns the first amount, while the case expects 16. Summing every number would also risk adding an old figure to its correction. Other limitations include false merges between similar events and incomplete language coverage.
+These scores cover the local development cases. The extractor now totals the two listed contracts at 16 crore. Regression tests also cover stale company choices after a successful refresh and conversation recovery after a failed refresh. Other limitations include false merges between similar events and incomplete language coverage.
 
 See [NOTES.md](NOTES.md) for design trade-offs, AI assistance, measured latency, cost and scaling to 100,000 articles.

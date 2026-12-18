@@ -2,6 +2,7 @@
 import html
 import re
 from datetime import datetime, timedelta
+from decimal import Decimal
 from difflib import SequenceMatcher
 
 from ingest import timestamp
@@ -85,7 +86,34 @@ def classify(text):
     return kind, status, tone
 
 
+def contract_total(text):
+    """Sum a complete list of individually priced contracts in crore."""
+    counts = {"two": 2, "three": 3, "four": 4, "five": 5}
+    prefix = re.search(r"\b(two|three|four|five|[2-9])\s+(?:contracts|orders)\s+worth\s+",
+                       text, re.I)
+    if not prefix:
+        return None
+    count = prefix[1].lower()
+    expected = int(count) if count.isdigit() else counts[count]
+    price = r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:crores?|cr)\b"
+    # Require a final conjunction and a boundary to avoid partial lists or
+    # accidentally including a different metric such as annual revenue.
+    items = re.match(
+        rf"{price}(?:\s*,\s*{price})*\s*,?\s+(?:and|&)\s+{price}(?=\s*(?:[.!?;]|$))",
+        text[prefix.end():], re.I | re.M)
+    if not items:
+        return None
+    figures = re.findall(price, items[0], re.I)
+    if len(figures) != expected or any(len(v) > 17 for v in figures):
+        return None
+    total = sum(Decimal(v.replace(",", "")) for v in figures)
+    return int(total) if total == int(total) else float(total)
+
+
 def amount(text):
+    total = contract_total(text)
+    if total is not None:
+        return total
     # Prefer explicit units to dates, percentages or quarter labels.
     number = r"(?<![\w.])(\d+(?:,\d{3})*(?:\.\d+)?)(?![\w%]|\s*%)"
     units = r"\s*(?:crores?|cr|units?|employees?|workers?|people|jobs?|staff|vehicles?|cars?|bikes?|scooters?)\b"
@@ -117,7 +145,7 @@ def evidence(row, directory):
         targets = {next(iter(m)) for m in directory.matches(title) if len(m) == 1}
     for ticker in sorted(targets):
         if len(targets) == 1:
-            context = body + " " + title
+            context = body + "\n" + title
             if not has("|".join(TYPES.values()) + "|" + NEG + "|" + POS, context):
                 if words(directory.labels[ticker]) not in words(context):
                     continue

@@ -35,6 +35,8 @@ class State:
                 self.directory, self.records = directory, records
                 self.events, self.articles = events, articles
                 for session in self.sessions.values():
+                    # Candidate tickers belong to the previous directory.
+                    session.pop("choices", None)
                     session.pop("pending", None)
                     if not all(t in events for t in session.get("last", [])):
                         session.clear()
