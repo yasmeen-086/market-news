@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: market-news-assistant
+    runtime: python
+    plan: free
+    buildCommand: python -m unittest -q
+    startCommand: python demo.py
+    healthCheckPath: /health
+    autoDeployTrigger: "off"

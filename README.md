@@ -50,3 +50,9 @@ The sample recall should appear once with value 21000 and three article IDs. The
 The public checker completed locally with 22 distinct valid IDs including one withdrawal. It rejected n011, n017 and n023. All 12 regression tests passed. The local development cases scored 34/34 for chat routing and 14/15 for article fields. These are development checks, not a hidden-test score. See [engineering notes](NOTES.md) for limitations and measurements.
 
 This is an unauthenticated local assessment service. Do not expose it publicly. The Docker configuration is provided for convenience. The Python path was tested locally.
+
+## Optional hosted preview
+
+The assessment entry point remains `python3 server.py`. For a public read-only preview, `render.yaml` defines one free Python web service running `python demo.py`. It rebuilds news from the supplied fictional feed snapshot at startup. No cloud database, paid API or secrets are needed. Sessions are temporary, capped at 500, and do not authenticate users. Use a unique session ID and avoid personal information.
+
+Visit `/` for sample requests, `/health` for readiness, `/companies/KOVM/timeline` for the corrected recall, or `/companies/NIMG/sentiment` for article evidence. POST `/chat` accepts the same JSON as the local API. Public ingestion, reset and deletion are disabled. Run `python3 check_demo.py` to verify these restrictions on a temporary local port. A free instance can take time to wake after inactivity.
