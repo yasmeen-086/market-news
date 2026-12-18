@@ -1,4 +1,6 @@
-"""Run from the repo root. Print the scored cases as Markdown."""
+"""Print terminal results or generate RESULTS.md with --markdown."""
+import argparse
+
 from analysis import Directory, build
 from server import State
 
@@ -82,17 +84,7 @@ def fixture():
     return state
 
 
-def report(title, rows):
-    passed = sum(a == b for _, a, b in rows)
-    print(f"\n## {title} · {passed}/{len(rows)}\n")
-    print("| Input | Expected | Actual | Result |\n|---|---|---|---|")
-    for case, expected, actual in rows:
-        print(f"| `{case}` | {expected} | {actual} | {'Pass' if expected == actual else '**Miss**'} |")
-
-
-if __name__ == "__main__":
-    print("# Local evaluation\n\nArticle cases run individually. Chat runs in order against the combined fixture. "
-          "A star marks a confirmation request. Scores check labels and fields, not prose quality.")
+def evaluate():
     state = fixture()
     rows = []
     for i, (body, expected) in enumerate(CASES, 1):
@@ -100,11 +92,78 @@ if __name__ == "__main__":
         actual = {t: (e["event_type"], e["status"], e["value"], articles[t][0]["sentiment"])
                   for t, group in events.items() for e in group}
         rows.append((body, expected, actual))
-    report("Article attribution, type, status, value and sentiment", rows)
+    article_rows = rows
     rows = []
     for sid, msg, intent, tickers in MESSAGES:
         result = state.chat(sid, msg)
         actual = result["intent"] + ("*" if result["needs_confirmation"] else "")
         rows.append((f"{sid} / {msg}", (intent + " " + tickers).strip(),
                      (actual + " " + " ".join(result["tickers"])).strip()))
-    report("Chat intent, tickers and confirmation", rows)
+    return article_rows, rows
+
+
+def describe(value):
+    if isinstance(value, str):
+        return value.replace("delete*", "delete (confirmation needed)")
+    lines = []
+    for ticker, (kind, status, amount, tone) in value.items():
+        figure = "none" if amount is None else str(amount)
+        lines.append(f"{ticker} / {kind} / {status} / value={figure} / {tone}")
+    return "\n           ".join(lines) or "No company attributed"
+
+
+def snippet(prefix, number, row):
+    case, expected, actual = row
+    label = "PASS" if expected == actual else "MISS"
+    lines = [f"[{label}] {prefix}{number:02}  {case}"]
+    if expected != actual:
+        lines.append(f"Expected   {describe(expected)}")
+    lines.append(f"Actual     {describe(actual)}")
+    return "\n".join(lines)
+
+
+def report(markdown=False):
+    articles, chat = evaluate()
+    sections = [("Article analysis", "A", articles), ("Chat routing", "C", chat)]
+    summary = []
+    for title, prefix, rows in sections:
+        passed = sum(expected == actual for _, expected, actual in rows)
+        summary.append(f"{title:<18} {passed}/{len(rows)} passed")
+    output = ["\n".join(summary)]
+    for title, prefix, rows in sections:
+        output.append(title + "\n" + "-" * len(title))
+        output.extend(snippet(prefix, i, row) for i, row in enumerate(rows, 1))
+    if not markdown:
+        return "\n\n".join(output)
+
+    lines = [
+        "# Local evaluation", "",
+        "In VS Code, open **Terminal → New Terminal** at the repository root. "
+        "Run the command below to reproduce the output.", "",
+        "```console", "$ python3 evaluate.py", output[0], "```", "",
+        "Each article runs independently. Chat messages run in order against the combined "
+        "fixture. The letter before each message identifies its session. "
+        "A pass means the scored fields matched exactly. A miss shows both values.", "",
+    ]
+    for title, prefix, rows in sections:
+        lines.extend([f"## {title}", ""])
+        examples = {3, 4, 5} if prefix == "A" else {1, 2, 3, 17, 18, 19}
+        snippets = [snippet(prefix, i, row) for i, row in enumerate(rows, 1)
+                    if i in examples or row[1] != row[2]]
+        lines.extend(["```text", "\n\n".join(snippets), "```", ""])
+        if prefix == "C":
+            lines.extend(["The checks cover intent, tickers and confirmation. "
+                          "They do not grade the wording of the reply.", ""])
+        elif any(expected != actual for _, expected, actual in rows):
+            lines.extend(["See [engineering notes](NOTES.md#where-it-fails) for limitations.", ""])
+        lines.extend(["<details>", f"<summary>Show all {len(rows)} cases</summary>", "",
+                      "```text"])
+        lines.extend(["\n\n".join(snippet(prefix, i, row) for i, row in enumerate(rows, 1)),
+                      "```", "", "</details>", ""])
+    return "\n".join(lines).rstrip()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--markdown", action="store_true", help="Write a GitHub Markdown report")
+    print(report(parser.parse_args().markdown))

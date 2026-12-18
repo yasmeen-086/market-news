@@ -104,7 +104,7 @@ The briefing sorts events by **latest report date** and counts the sentiment of 
 | Public demo safeguards | `python3 check_demo.py` | Verifies the page, chat, evidence and blocked mutations locally |
 | Local latency | `python3 benchmark.py` | 400 timed loopback requests after 20 warm-ups |
 
-Run `python3 samples/check.py` against an already running feed and API only if you are ready to **reset the local data**. To regenerate the [case-by-case report](RESULTS.md), run `python3 evaluate.py > RESULTS.md`.
+Run `python3 samples/check.py` against an already running feed and API only if you are ready to **reset the local data**. To regenerate the [case-by-case report](RESULTS.md), run `python3 evaluate.py --markdown > RESULTS.md`.
 
 The scores come from development cases. The missed article describes two contracts worth 7 and 9 crore. The extractor returns the first amount, while the case expects 16. Summing every number would also risk adding an old figure to its correction. Other limitations include false merges between similar events and incomplete language coverage.
 
