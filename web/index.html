@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Market Wire — Company news &amp; analysis</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <a href="#briefing" class="brand"
+          ><svg
+            viewBox="0 0 42 36"
+            width="38"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 33V15L12 4v18zm15 0V15L27 4v18zm15 0V15L42 4v18z"
+            /></svg
+          >Market Wire</a
+        >
+        <nav>
+          <a href="#briefing">Briefing</a><a href="#companies">Companies</a
+          ><a href="#compare">Compare</a
+          ><a href="#saved"
+            ><i data-icon="save"></i>Saved <span id="count"></span
+          ></a>
+        </nav>
+        <div class="links">
+          <button id="api"><i data-icon="code"></i> API</button
+          ><a
+            href="https://github.com/yasmeen-086/market-news"
+            target="_blank"
+            rel="noopener"
+            >GitHub <i data-icon="arrow"></i
+          ></a>
+        </div>
+      </div>
+    </header>
+    <div class="wrap">
+      <div class="edition">
+        <span><b class="dot"></b> Market News Assistant</span
+        ><span id="date">Fictional news feed</span>
+      </div>
+      <div class="layout">
+        <main id="content">Loading the briefing…</main>
+        <aside>
+          <section class="desk" id="desk">
+            <div class="deskhead">
+              <div class="symbol"><i data-icon="chat"></i></div>
+              <h2>Ask the desk</h2>
+              <button
+                class="icon"
+                id="reset"
+                title="New conversation"
+                aria-label="New conversation"
+              >
+                <i data-icon="reset"></i>
+              </button>
+            </div>
+            <div id="messages" role="log" aria-live="polite"></div>
+            <form id="ask">
+              <textarea
+                id="question"
+                placeholder="Ask about a company…"
+                aria-label="Question about company news"
+                rows="2"
+                maxlength="900"
+                required
+              ></textarea
+              ><button aria-label="Send question">
+                <i data-icon="send"></i>
+              </button>
+            </form>
+            <small>Answers use the fictional feed. No investment advice.</small>
+          </section>
+          <section id="pulse"></section>
+        </aside>
+      </div>
+      <footer>
+        Market Wire &nbsp; / &nbsp; Fictional company news
+        <a href="#briefing">Back to briefing ↑</a>
+      </footer>
+    </div>
+    <a class="mobile" href="#desk"><i data-icon="chat"></i> Ask the desk</a>
+    <dialog id="modal">
+      <div class="modalhead">
+        <b>Market Wire</b
+        ><button class="icon" id="close" aria-label="Close">
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <div id="detail"></div>
+    </dialog>
+  </body>
+</html>

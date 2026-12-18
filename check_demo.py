@@ -18,7 +18,14 @@ def verify(base):
         return call("/chat", {"session_id": "demo-test", "message": text})
 
     assert call("/health") == {"status": "ok"}
-    path = call("/")["timeline"]
+    with urlopen(base + "/", timeout=10) as page:
+        assert page.headers.get_content_type() == "text/html"
+        assert b"Ask the desk" in page.read()
+    feed = call("/briefing")
+    assert len(feed["companies"]) == 6
+    assert "n010" not in feed["sources"]
+    assert "body" not in feed["sources"]["n008"]
+    path = call("/api")["timeline"]
     before = call(path)
     assert before["events"][0]["value"] == 21000
     assert chat("Kovrin news")["intent"] == "timeline"

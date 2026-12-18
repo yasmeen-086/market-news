@@ -50,7 +50,29 @@ class PublicHandler(Handler):
         path = urlsplit(self.path).path
         if path == "/health":
             return self.send_json({"status": "ok"})
-        if path == "/":
+        files = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css",
+                 "/scooter.svg": "scooter.svg"}
+        if path in files:
+            import mimetypes
+            file = Path(__file__).with_name("web") / files[path]
+            data = file.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(file.name)[0] + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/briefing":
+            state = self.server.state
+            ids = {a["article_id"] for rows in state.articles.values() for a in rows}
+            return self.send_json({
+                "companies": state.directory.labels, "events": state.events,
+                "evidence": state.articles,
+                "sources": {i: {k: state.records[i][k] for k in ("source", "headline", "published_at")}
+                            for i in ids},
+            })
+        if path == "/api":
             return self.send_json({
                 "name": "Market News Assistant",
                 "mode": "Read-only demo using fictional articles",

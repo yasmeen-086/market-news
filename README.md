@@ -55,4 +55,11 @@ This is an unauthenticated local assessment service. Do not expose it publicly. 
 
 The assessment entry point remains `python3 server.py`. For a public read-only preview, `render.yaml` defines one free Python web service running `python demo.py`. It rebuilds news from the supplied fictional feed snapshot at startup. No cloud database, paid API or secrets are needed. Sessions are temporary, capped at 500, and do not authenticate users. Use a unique session ID and avoid personal information.
 
-Visit `/` for sample requests, `/health` for readiness, `/companies/KOVM/timeline` for the corrected recall, or `/companies/NIMG/sentiment` for article evidence. POST `/chat` accepts the same JSON as the local API. Public ingestion, reset and deletion are disabled. Run `python3 check_demo.py` to verify these restrictions on a temporary local port. A free instance can take time to wake after inactivity.
+Visit `/` for the optional Market Wire browser interface, `/api` for sample requests, `/health` for readiness, `/companies/KOVM/timeline` for the corrected recall, or `/companies/NIMG/sentiment` for article evidence. POST `/chat` accepts the same JSON as the local API. Public ingestion, reset and deletion are disabled. Run `python3 check_demo.py` to verify these restrictions on a temporary local port. A free instance can take time to wake after inactivity.
+
+
+### Browser interface
+
+The optional demo uses static HTML, CSS, JavaScript and an original SVG illustration in `web/`. No frontend build, external fonts or model account are required. Start `python3 demo.py` and open http://localhost:10000 on the same machine. The demo binds all interfaces for Render. For local-only access use `python3 -c 'from demo import make_demo; make_demo(port=10000).serve_forever()'`.
+
+The browser reads `/briefing` for published events, source metadata and per-company quotes. It sorts by the latest report date and counts the tone of the last report for each company event. This differs from the chat summary, which considers all article labels. Use the bookmark buttons to save stories in the current browser. Refreshing the page starts a new chat. The API explorer sends example requests to the public endpoints. Run the original local entry point for full assessment behavior.
